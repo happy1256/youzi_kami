@@ -1,0 +1,143 @@
+/* 柚子卡密 - 设计令牌 + Element Plus 主色/圆角/动效 */
+:root {
+  /* 暖橙柚主色与派生 */
+  --yz-primary: #f97316;
+  --yz-primary-dim: #ea580c;
+  --yz-mint: #6ee7b7;
+  --yz-lilac: #c4b5fd;
+  --yz-peach: #fecdd3;
+  /* 中性 */
+  --yz-text: #1f2937;
+  --yz-text-2: #4b5563;
+  --yz-surface: #f1f5f9;
+  --yz-surface-gradient: linear-gradient(145deg, #e0f2fe 0%, #f8fafc 32%, #fff7ed 68%, #fffbeb 100%);
+  --yz-elev: #ffffff;
+  /* 毛玻璃/阴影 */
+  --yz-shadow-1: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --yz-shadow-2: 0 8px 24px rgba(15, 23, 42, 0.1);
+  /* 圆角 */
+  --yz-radius-sm: 10px;
+  --yz-radius: 14px;
+  --yz-radius-lg: 16px;
+  /* 动效 */
+  --yz-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --yz-duration: 0.28s;
+  /* Element 覆盖 */
+  --el-color-primary: #f97316;
+  --el-color-primary-light-3: #fdad4e;
+  --el-color-primary-light-5: #ffcb78;
+  --el-color-primary-light-7: #fee4c0;
+  --el-color-primary-light-8: #ffefe0;
+  --el-color-primary-light-9: #fff7ed;
+  --el-color-primary-dark-2: #c2410c;
+  --el-border-radius-base: 10px;
+  --el-border-radius-round: 14px;
+}
+
+html.dark {
+  --yz-text: #e5e7eb;
+  --yz-text-2: #9ca3af;
+  --yz-surface: #0f172a;
+  --yz-elev: #1e293b;
+  --yz-shadow-1: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --yz-shadow-2: 0 10px 40px rgba(0, 0, 0, 0.45);
+  --el-color-primary: #fb923c;
+  --el-color-primary-light-3: #c2410c;
+  --el-color-primary-light-5: #9a3412;
+  --el-color-primary-light-7: #7c2d12;
+  --el-color-primary-light-8: #431407;
+  --el-color-primary-light-9: #292524;
+  --el-color-primary-dark-2: #ffedd5;
+  color-scheme: dark;
+}
+
+#app,
+body {
+  background: var(--yz-surface);
+  background-image: var(--yz-surface-gradient);
+  background-attachment: fixed;
+  color: var(--yz-text);
+  transition: background 0.22s var(--yz-ease), color 0.22s var(--yz-ease);
+}
+
+html.dark #app,
+html.dark body {
+  background-image: none;
+  background: var(--yz-surface);
+}
+
+/* 主按钮/链接：hover 微动效 */
+.el-button--primary,
+.el-button.is-link.el-button--primary {
+  transition: transform var(--yz-duration) var(--yz-ease), box-shadow var(--yz-duration) var(--yz-ease) !important;
+}
+.el-button--primary:not(:disabled):hover {
+  transform: scale(1.02);
+  box-shadow: 0 6px 20px rgba(249, 115, 22, 0.35) !important;
+}
+.el-button--primary:not(:disabled):active {
+  transform: scale(0.99);
+}
+
+/* 输入框聚焦高亮 */
+.el-input__wrapper {
+  transition: box-shadow var(--yz-duration) var(--yz-ease), border-color var(--yz-duration) var(--yz-ease) !important;
+  border-radius: var(--yz-radius-sm) !important;
+}
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2) !important;
+}
+
+/* 卡片 hover */
+.yz-content-card,
+.el-card {
+  border-radius: var(--yz-radius-lg) !important;
+  transition: transform 0.35s var(--yz-ease), box-shadow 0.35s var(--yz-ease) !important;
+  border: 1px solid var(--el-border-color-lighter) !important;
+}
+.el-main .el-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--yz-shadow-2) !important;
+}
+
+/* 表格式轻量斑马纹在 MainLayout 已用 :deep，此处保留表头 */
+.el-table {
+  --el-table-border-color: var(--el-border-color-lighter);
+  border-radius: var(--yz-radius-sm);
+  overflow: hidden;
+}
+
+/* 全屏加载：可爱弹跳（覆盖默认 svg） */
+.el-loading-mask {
+  --el-color-primary: var(--yz-primary);
+  backdrop-filter: blur(2px);
+}
+.yz-bounce .el-loading-spinner {
+  top: 45%;
+}
+.yz-bounce .el-loading-spinner::before {
+  content: '\1F34A';
+  display: block;
+  font-size: 36px;
+  line-height: 1;
+  animation: yz-bounce-anim 0.6s var(--yz-ease) infinite alternate;
+}
+.yz-bounce .el-loading-spinner .circular,
+.yz-bounce .el-loading-spinner .path {
+  display: none !important;
+}
+@keyframes yz-bounce-anim {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-10px) scale(1.08); }
+}
+
+/* 页面级淡入：短促，避免切页卡顿感 */
+.yz-page-fade-enter-active,
+.yz-page-fade-leave-active {
+  transition: opacity 0.12s ease-out;
+}
+.yz-page-fade-enter-from,
+.yz-page-fade-leave-to {
+  opacity: 0;
+}

@@ -1,0 +1,21 @@
+{
+  "name": "youzi-kami-sdk",
+  "version": "1.0.0",
+  "description": "柚子卡密系统 JavaScript SDK",
+  "main": "youzi-kami.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "kami",
+    "license",
+    "activation",
+    "youzi"
+  ],
+  "author": "Youzi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/youzi-kami.git"
+  }
+}
