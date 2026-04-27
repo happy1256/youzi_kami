@@ -323,34 +323,34 @@
                 showResult('verifyResult', `❌ 验证异常: ${error.message}`, 'error');
             }
         }
-        
+
         // 上报事件
         async function reportEvent() {
             if (!currentKamiCode) {
                 showResult('reportResult', '请先验证卡密', 'error');
                 return;
             }
-            
+
             const eventType = document.getElementById('eventType').value.trim() || 'login';
-            
+
             showResult('reportResult', '⏳ 上报中...', '');
-            
+
             const result = await sdk.reportEvent(currentKamiCode, eventType, {
                 timestamp: new Date().toISOString(),
                 userAgent: navigator.userAgent
             });
-            
+
             if (result.success) {
                 showResult('reportResult', '✅ 事件上报成功', 'success');
             } else {
                 showResult('reportResult', `❌ 上报失败: ${result.message}`, 'error');
             }
         }
-        
+
         // 切换心跳
         function toggleHeartbeat() {
             const btn = document.getElementById('heartbeatBtn');
-            
+
             if (heartbeatInterval) {
                 // 停止心跳
                 clearInterval(heartbeatInterval);
@@ -362,22 +362,22 @@
                     showResult('verifyResult', '请先验证卡密', 'error');
                     return;
                 }
-                
+
                 // 开始心跳
                 btn.textContent = '停止心跳';
                 addHeartbeatLog('💓 开始心跳...');
-                
+
                 heartbeatInterval = setInterval(async () => {
                     const result = await sdk.heartbeat(currentKamiCode);
                     const time = new Date().toLocaleTimeString();
-                    
+
                     if (result.success) {
                         addHeartbeatLog(`[${time}] ✅ 心跳成功`);
                     } else {
                         addHeartbeatLog(`[${time}] ❌ 心跳失败: ${result.message}`);
                     }
                 }, 30000); // 每30秒一次
-                
+
                 // 立即发送一次
                 sdk.heartbeat(currentKamiCode).then(result => {
                     const time = new Date().toLocaleTimeString();
@@ -387,7 +387,7 @@
                 });
             }
         }
-        
+
         // 添加心跳日志
         function addHeartbeatLog(message) {
             const logDiv = document.getElementById('heartbeatLog');
@@ -395,13 +395,13 @@
             logItem.className = 'log-item';
             logItem.textContent = message;
             logDiv.insertBefore(logItem, logDiv.firstChild);
-            
+
             // 只保留最近20条
             while (logDiv.children.length > 20) {
                 logDiv.removeChild(logDiv.lastChild);
             }
         }
-        
+
         // 显示结果
         function showResult(elementId, message, type) {
             const element = document.getElementById(elementId);
@@ -410,6 +410,6 @@
         }
     </script>
 </body>
-<script src="../1.js"></script>
+<script src="1.js"></script>
 </html>
 

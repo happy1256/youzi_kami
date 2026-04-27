@@ -140,7 +140,7 @@ async def verify_kami(
     非首次验证：校验设备指纹是否一致
     """
     kami_code = data.get("kami")
-    uuid = data.get("uuid")
+    uuid = data.get("uuid", "")  # 兼容旧版本，可能为空
     fingerprint = data.get("fingerprint")
     app_info = data.get("_app_info", {})
     app_id = app_info.get("app_id")
@@ -149,8 +149,8 @@ async def verify_kami(
     client_ip = request.client.host
     user_agent = request.headers.get("user-agent", "")
 
-    if not all([kami_code, uuid, fingerprint]):
-        raise HTTPException(status_code=400, detail="Missing required fields")
+    if not all([kami_code, fingerprint]):
+        raise HTTPException(status_code=400, detail="Missing required fields: kami and fingerprint")
 
     # 查询卡密
     statement = select(Kami).where(Kami.kami_code == kami_code, Kami.app_id == app_id)
@@ -176,11 +176,11 @@ async def verify_kami(
 
     # 首次验证：绑定设备
     if kami.status == KamiStatus.unused:
-        # 检查设备是否已被拉黑
+        # 检查设备是否已被拉黑（通过指纹）
         existing_device = session.exec(
             select(Device).where(
                 Device.app_id == app_id,
-                Device.uuid == uuid
+                Device.fingerprint == fingerprint
             )
         ).first()
         
@@ -199,7 +199,7 @@ async def verify_kami(
 
         # 更新卡密状态
         kami.status = KamiStatus.active
-        kami.bind_uuid = uuid
+        kami.bind_uuid = uuid if uuid else fingerprint  # 如果没有uuid则使用指纹作为标识
         # get_now() 返回带时区的时间，需要去掉时区信息后存入数据库
         kami.activate_time = get_now().replace(tzinfo=None)  # 记录激活时间
         kami.expire_time = expire_time
@@ -208,7 +208,7 @@ async def verify_kami(
         # 创建设备记录
         device = Device(
             app_id=app_id,
-            uuid=uuid,
+            uuid=uuid if uuid else fingerprint,  # 如果没有uuid则使用指纹
             fingerprint=fingerprint,
             last_ip=client_ip,
             risk_level=0
@@ -217,7 +217,7 @@ async def verify_kami(
 
         # 缓存设备绑定信息到 Redis
         redis_client.hset(cache_key, mapping={
-            "uuid": uuid,
+            "uuid": uuid if uuid else fingerprint,
             "fingerprint": fingerprint
         })
         redis_client.expire(cache_key, 86400 * 365)  # 缓存1年
@@ -241,7 +241,8 @@ async def verify_kami(
         cached_uuid = cached_bind.get("uuid")
         cached_fingerprint = cached_bind.get("fingerprint")
 
-        if uuid != cached_uuid or fingerprint != cached_fingerprint:
+        # 主要检查指纹匹配，UUID作为辅助验证
+        if fingerprint != cached_fingerprint:
             # 记录失败日志
             _record_event_log(session, app_id, kami_code, "verify", client_ip, uuid, user_agent,
                              status=0, message="设备指纹不匹配")
@@ -250,36 +251,41 @@ async def verify_kami(
                 "message": "设备指纹不匹配，禁止在其他设备使用"
             }
             return encrypt_response(response_data, app_info.get("app_secret", ""))
+        
+        # 如果有UUID，也检查UUID匹配
+        if uuid and cached_uuid and uuid != cached_uuid:
+            # 记录警告日志，但允许通过（因为指纹已匹配）
+            _record_event_log(session, app_id, kami_code, "verify", client_ip, uuid, user_agent,
+                             status=1, message="设备UUID变更但指纹匹配")
     else:
         # 缓存失效，从数据库查询
-        if kami.bind_uuid != uuid:
+        statement = select(Device).where(
+            Device.app_id == app_id,
+            Device.fingerprint == fingerprint
+        )
+        device = session.exec(statement).first()
+
+        if not device:
             # 记录失败日志
             _record_event_log(session, app_id, kami_code, "verify", client_ip, uuid, user_agent,
-                             status=0, message="设备UUID不匹配")
+                             status=0, message="设备未注册")
             response_data = {
                 "success": False,
-                "message": "设备UUID不匹配"
+                "message": "设备未注册"
             }
             return encrypt_response(response_data, app_info.get("app_secret", ""))
 
         # 重新缓存
-        statement = select(Device).where(
-            Device.app_id == app_id,
-            Device.uuid == uuid
-        )
-        device = session.exec(statement).first()
-
-        if device:
-            redis_client.hset(cache_key, mapping={
-                "uuid": device.uuid,
-                "fingerprint": device.fingerprint
-            })
-            redis_client.expire(cache_key, 86400 * 365)
+        redis_client.hset(cache_key, mapping={
+            "uuid": device.uuid,
+            "fingerprint": device.fingerprint
+        })
+        redis_client.expire(cache_key, 86400 * 365)
     
     # 检查设备风险等级
     device_statement = select(Device).where(
         Device.app_id == app_id,
-        Device.uuid == uuid
+        Device.fingerprint == fingerprint
     )
     device = session.exec(device_statement).first()
     

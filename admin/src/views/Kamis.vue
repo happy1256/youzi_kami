@@ -46,9 +46,15 @@
         </div>
         <div class="app-cred-bar__row">
           <span class="app-cred-bar__label">App Secret</span>
-          <code class="app-cred-bar__val app-cred-bar__val--secret">{{ currentApp.app_secret }}</code>
+          <code class="app-cred-bar__val app-cred-bar__val--secret">••••••••••••••••</code>
           <el-button class="kami-copy-btn" size="small" :icon="DocumentCopy" @click="copyToClipboard(currentApp.app_secret)">
             复制
+          </el-button>
+        </div>
+        <div class="app-cred-bar__row">
+          <el-button type="success" size="small" @click="openTestScene">
+            <el-icon><VideoPlay /></el-icon>
+            测试场景
           </el-button>
         </div>
       </div>
@@ -183,7 +189,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, DocumentCopy } from '@element-plus/icons-vue'
+import { Plus, DocumentCopy, VideoPlay } from '@element-plus/icons-vue'
 import { getKamis, batchCreateKamis, freezeKami } from '../api/kami'
 import { getApps } from '../api/admin'
 import { formatBeijingTime } from '../utils/datetime'
@@ -405,6 +411,20 @@ const copyToClipboard = async (text) => {
     console.error('Copy failed:', err)
     ElMessage.error('复制失败，请手动复制')
   }
+}
+
+// 打开测试场景
+const openTestScene = () => {
+  if (!queryParams.app_id) {
+    ElMessage.warning('请先选择应用')
+    return
+  }
+  
+  // 获取当前域名和端口
+  const baseUrl = window.location.origin
+  // 构建测试页面URL，传递app_id参数
+  const testUrl = `${baseUrl}/sdk/js_example.html?app_id=${queryParams.app_id}`
+  window.open(testUrl, '_blank')
 }
 
 onMounted(() => {

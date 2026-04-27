@@ -9,8 +9,8 @@ import time
 def main():
     # ==================== 配置信息 ====================
     # 请替换为您在后台创建的应用信息
-    APP_ID = "app_8e57fb3b3850"  # 从后台管理获取
-    APP_SECRET = "f83610c9059c4c4485eaf8273d1298d2"  # 从后台管理获取
+    APP_ID = "app_6cd6fb6db3f0"  # 从后台管理获取
+    APP_SECRET = "1f7d07eb64e545c3890d007fc030c6f3"  # 从后台管理获取
     SERVER_URL = "http://124.222.103.154:8000"  # 替换为您的云服务器IP
     
     # ==================== 初始化 SDK ====================
@@ -24,7 +24,6 @@ def main():
         server_url=SERVER_URL
     )
     
-    print(f"设备 UUID: {sdk.device_uuid}")
     print(f"设备指纹: {sdk.fingerprint[:32]}...")
     print()
     

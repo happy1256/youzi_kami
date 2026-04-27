@@ -21,11 +21,6 @@
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="app_id" label="App ID" min-width="200" />
         <el-table-column prop="name" label="应用名称" min-width="150" />
-        <el-table-column prop="app_secret" label="App Secret" min-width="200">
-          <template #default="{ row }">
-            <el-text type="danger" copyable>{{ row.app_secret }}</el-text>
-          </template>
-        </el-table-column>
         <el-table-column prop="created_by" label="创建人" width="120" />
         <el-table-column prop="created_at" label="创建时间" width="180">
           <template #default="{ row }">
@@ -39,7 +34,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="460" fixed="right">
+        <el-table-column label="操作" width="360" fixed="right">
           <template #default="{ row }">
             <el-button
               size="small"
@@ -53,9 +48,6 @@
             </el-button>
             <el-button size="small" type="info" @click="viewDetail(row)">
               详情
-            </el-button>
-            <el-button size="small" type="success" @click="openTestScene(row)">
-              测试场景
             </el-button>
             <el-button size="small" type="danger" @click="handleDelete(row)">
               删除
@@ -98,7 +90,7 @@
           {{ currentApp.name }}
         </el-descriptions-item>
         <el-descriptions-item label="App Secret">
-          <el-text type="danger" copyable>{{ currentApp.app_secret }}</el-text>
+          <el-text type="danger" style="user-select: all;">••••••••••••••••</el-text>
         </el-descriptions-item>
         <el-descriptions-item label="创建人">
           {{ currentApp.created_by || '-' }}
@@ -301,16 +293,6 @@ const handleDelete = async (row) => {
 const viewDetail = (row) => {
   currentApp.value = row
   detailDialogVisible.value = true
-}
-
-// 打开测试场景
-const openTestScene = (row) => {
-  // 获取当前域名和端口
-  const baseUrl = window.location.origin
-  // 构建测试页面URL，传递app_id参数
-  // 测试页面位于 public/sdk/js_sdk/ 目录下
-  const testUrl = `${baseUrl}/sdk/js_example.html?app_id=${row.app_id}`
-  window.open(testUrl, '_blank')
 }
 
 // 显示授权对话框

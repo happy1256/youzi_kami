@@ -180,9 +180,15 @@ except Exception as e:
 
 ## 设备指纹
 
-SDK 会自动生成并保存设备 UUID（保存在 `.device_uuid` 文件中），首次验证时会绑定设备。
+SDK 会自动生成基于硬件信息的设备指纹，每次启动时都会重新计算，确保安全性。
+设备指纹由以下信息组合生成：
+- CPU 信息（machine, processor）
+- 系统节点名（计算机名）
+- 操作系统平台信息
+- 网络适配器 MAC 地址
+- 系统唯一标识符（如 Windows MachineGuid、macOS Hardware UUID、Linux machine-id）
 
-如需重置设备绑定，删除 `.device_uuid` 文件即可。
+所有信息经过 SHA256 哈希处理，生成唯一的设备标识符，难以伪造且每次执行结果一致。
 
 ## 安全说明
 

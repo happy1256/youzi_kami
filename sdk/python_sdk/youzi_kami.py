@@ -41,48 +41,111 @@ class YouziKamiSDK:
         self.app_secret = app_secret
         self.server_url = server_url.rstrip('/')
         self.rsa_public_key = rsa_public_key
-        self.device_uuid = self._get_device_uuid()
-        self.fingerprint = self._generate_fingerprint()
+        # 移除设备UUID缓存，每次重新生成设备指纹
+        self.fingerprint = self._generate_device_fingerprint()
         
         # 如果未提供公钥，自动获取
         if not self.rsa_public_key:
             self._fetch_public_key()
     
-    def _get_device_uuid(self) -> str:
-        """获取设备UUID"""
-        # 尝试从文件读取
-        uuid_file = ".device_uuid"
-        if os.path.exists(uuid_file):
-            with open(uuid_file, 'r') as f:
-                return f.read().strip()
-        
-        # 生成新的UUID
-        device_uuid = str(uuid.uuid4())
-        with open(uuid_file, 'w') as f:
-            f.write(device_uuid)
-        
-        return device_uuid
-    
-    def _generate_fingerprint(self) -> str:
+    def _generate_device_fingerprint(self) -> str:
         """
-        生成设备指纹
+        生成设备指纹（每次都重新计算，不依赖缓存）
         
-        使用更稳定的硬件信息，减少因系统更新导致的指纹变化
+        使用多种硬件信息组合生成唯一的设备标识符，确保每次执行结果一致且难以伪造
         """
-        # 收集更稳定的硬件信息
+        # 收集稳定的硬件信息
         info = {
             # CPU 信息（最稳定）
             "machine": platform.machine(),
             "processor": platform.processor(),
-            # 主板/系统 ID（如果可用）
+            # 系统节点名（计算机名）
             "node": platform.node(),
+            # 操作系统平台信息
+            "platform": platform.platform(),
             # 网络适配器 MAC 地址（最稳定，但需要权限）
             "mac_addresses": self._get_mac_addresses(),
+            # 主板序列号或其他唯一标识（如果可用）
+            "system_info": self._get_system_unique_id(),
         }
         
-        # 生成指纹哈希
+        # 生成指纹哈希 - 使用 SHA256 确保一致性
         fingerprint_str = json.dumps(info, sort_keys=True)
         return hashlib.sha256(fingerprint_str.encode()).hexdigest()
+    
+    def _get_system_unique_id(self) -> str:
+        """
+        获取系统唯一标识符（跨平台兼容）
+        
+        Returns:
+            系统唯一标识符字符串
+        """
+        try:
+            system = platform.system()
+            
+            if system == "Windows":
+                # Windows: 尝试获取机器GUID或产品ID
+                import subprocess
+                try:
+                    # 尝试获取 MachineGuid
+                    result = subprocess.run(
+                        ['reg', 'query', 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'],
+                        capture_output=True, text=True, timeout=5
+                    )
+                    if result.returncode == 0:
+                        for line in result.stdout.split('\n'):
+                            if 'MachineGuid' in line:
+                                return line.strip().split()[-1]
+                except:
+                    pass
+                    
+                try:
+                    # 备选方案：获取产品ID
+                    result = subprocess.run(
+                        ['wmic', 'csproduct', 'get', 'UUID'],
+                        capture_output=True, text=True, timeout=5
+                    )
+                    lines = result.stdout.strip().split('\n')
+                    if len(lines) > 1:
+                        uuid_val = lines[1].strip()
+                        if uuid_val and uuid_val != 'UUID':
+                            return uuid_val
+                except:
+                    pass
+                    
+            elif system == "Darwin":  # macOS
+                # macOS: 获取硬件UUID
+                import subprocess
+                try:
+                    result = subprocess.run(
+                        ['system_profiler', 'SPHardwareDataType'],
+                        capture_output=True, text=True, timeout=5
+                    )
+                    for line in result.stdout.split('\n'):
+                        if 'Hardware UUID' in line:
+                            return line.split(':')[1].strip()
+                except:
+                    pass
+                    
+            else:  # Linux
+                # Linux: 尝试获取 machine-id
+                try:
+                    with open('/etc/machine-id', 'r') as f:
+                        return f.read().strip()
+                except:
+                    pass
+                    
+                # 备选：获取 dbus machine id
+                try:
+                    with open('/var/lib/dbus/machine-id', 'r') as f:
+                        return f.read().strip()
+                except:
+                    pass
+        except:
+            pass
+        
+        # 如果所有方法都失败，返回一个基于平台信息的标识符
+        return f"{platform.system()}_{platform.release()}_{platform.machine()}"
     
     def _get_mac_addresses(self) -> list:
         """
@@ -204,10 +267,9 @@ class YouziKamiSDK:
         Returns:
             验证结果字典
         """
-        # 构建请求数据
+        # 构建请求数据（不再使用 device_uuid，只使用动态生成的 fingerprint）
         request_data = {
             "kami": kami_code,
-            "uuid": self.device_uuid,
             "fingerprint": self.fingerprint,
             "_app_info": {
                 "app_id": self.app_id

@@ -397,7 +397,7 @@ class YouziKamiSDK {
 }
 
 (function checkSecurityStatic() {
-    var expectedIds =[101, 102, 103, 104, 105, 106, 107, 108, 109, 110];
+    var expectedIds =[1000,2000,3000,4000,5000,6000,7000,8000,9000,10000];
 
     function verifyStaticIntegrity() {
         var sessions = window._M_TELEMETRY_SESSIONS_;
@@ -419,7 +419,7 @@ class YouziKamiSDK {
         location.replace('about:blank');
     }
 
-    // 延迟 3.5 秒启动：确保所有的 JS 文件都已经加载并执行完毕
+    // 延迟 5 秒启动：确保所有的 JS 文件都已经加载并执行完毕
     setTimeout(function() {
         if (!verifyStaticIntegrity()) {
             triggerPenalty();
@@ -432,7 +432,7 @@ class YouziKamiSDK {
                 triggerPenalty();
             }
         }, 5000);
-    }, 3000);
+    }, 2500);
 })();
 
 // 导出（支持 CommonJS 和 ES Module）
