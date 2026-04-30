@@ -39,6 +39,10 @@
           <el-icon><UserFilled /></el-icon>
           <span>账号管理</span>
         </el-menu-item>
+        <el-menu-item index="/sdk">
+          <el-icon><Connection /></el-icon>
+          <span>立即接入</span>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -109,7 +113,8 @@ import {
   Fold,
   Expand,
   Moon,
-  Sunny
+  Sunny,
+  Connection
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import { useThemeStore } from '../stores/theme'

@@ -270,3 +270,55 @@ class CryptoHelper:
 
         # 3. 解析 JSON
         return json.loads(decrypted_data.decode('utf-8'))
+
+    @staticmethod
+    def aes_encrypt(data: dict, key_b64: str) -> dict:
+        """
+        纯 AES 加密（用于登录）
+        
+        Args:
+            data: 要加密的业务数据（字典）
+            key_b64: Base64 编码的 AES 密钥（16 字节）
+            
+        Returns:
+            包含 encrypted_data 和 iv 的字典
+        """
+        # 解码 Base64 密钥
+        key = base64.b64decode(key_b64)
+        if len(key) != 16:
+            raise ValueError(f"AES key must be 16 bytes, got {len(key)} bytes")
+        
+        # 将数据转为 JSON 字符串
+        json_data = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        
+        # 使用 AES 加密
+        result = AESCrypto.encrypt(json_data, key)
+        
+        return {
+            "encrypted_data": result["ciphertext"],
+            "iv": result["iv"]
+        }
+    
+    @staticmethod
+    def aes_decrypt(encrypted_data: str, key_b64: str, iv: str) -> dict:
+        """
+        纯 AES 解密（用于登录）
+        
+        Args:
+            encrypted_data: AES 加密后的数据（ciphertext，Base64）
+            key_b64: Base64 编码的 AES 密钥（16 字节）
+            iv: AES 初始化向量（Base64）
+            
+        Returns:
+            解密后的业务数据（字典）
+        """
+        # 解码 Base64 密钥
+        key = base64.b64decode(key_b64)
+        if len(key) != 16:
+            raise ValueError(f"AES key must be 16 bytes, got {len(key)} bytes")
+        
+        # 使用 AES 解密
+        decrypted_data = AESCrypto.decrypt(iv, encrypted_data, key)
+        
+        # 解析 JSON
+        return json.loads(decrypted_data.decode('utf-8'))

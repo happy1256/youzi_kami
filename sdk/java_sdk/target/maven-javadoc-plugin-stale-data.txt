@@ -1,0 +1,52 @@
+@options
+@packages
+-classpath
+'C:/Users/youzi/.m2/repository/com/google/code/gson/gson/2.10.1/gson-2.10.1.jar;C:/Users/youzi/.m2/repository/commons-codec/commons-codec/1.15/commons-codec-1.15.jar'
+-encoding
+'UTF-8'
+-protected
+-source
+'8'
+-sourcepath
+'D:/pythonspider/激活加密/youzi_kami/sdk/java_sdk/src/main/java;D:/pythonspider/激活加密/youzi_kami/sdk/java_sdk/target/generated-sources/annotations'
+-author
+-bottom
+'Copyright &#169; 2026. All rights reserved.'
+-charset
+'UTF-8'
+-d
+'D:/pythonspider/激活加密/youzi_kami/sdk/java_sdk/target/apidocs'
+-docencoding
+'UTF-8'
+-doctitle
+'Youzi Kami Java SDK 1.0.0 API'
+-linkoffline
+'https://docs.oracle.com/javase/8/docs/api' 'D:/pythonspider/激活加密/youzi_kami/sdk/java_sdk/target/javadoc-bundle-options'
+-use
+-version
+-windowtitle
+'Youzi Kami Java SDK 1.0.0 API'
+com.youzi.kami
+C:\Users\youzi\.m2\repository\com\google\code\gson\gson\2.10.1\gson-2.10.1.jar = 1777261068780
+C:\Users\youzi\.m2\repository\commons-codec\commons-codec\1.15\commons-codec-1.15.jar = 1777261068308
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\src\main\java = 1777260835813
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\generated-sources\annotations = 1777261553592
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\allclasses-index.html = 1777261645644
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\allpackages-index.html = 1777261645646
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\copy.svg = 1777261645671
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\element-list = 1777261645596
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\help-doc.html = 1777261645665
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\index-all.html = 1777261645657
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\index.html = 1777261645660
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\link.svg = 1777261645672
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\member-search-index.js = 1777261645650
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\module-search-index.js = 1777261645648
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\overview-tree.html = 1777261645636
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\package-search-index.js = 1777261645648
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\script.js = 1777261645670
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\search-page.js = 1777261645676
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\search.html = 1777261645659
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\search.js = 1777261645674
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\stylesheet.css = 1777261645669
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\tag-search-index.js = 1777261645651
+D:\pythonspider\激活加密\youzi_kami\sdk\java_sdk\target\apidocs\type-search-index.js = 1777261645649

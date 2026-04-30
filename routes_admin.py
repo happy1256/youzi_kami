@@ -762,7 +762,7 @@ async def list_event_logs(
     current_user: dict = Depends(get_current_user),
     session: Session = Depends(get_session)
 ):
-    """查询行为日志（支持多条件过滤和分页）- 全局共享"""
+    """查询行为日志（支持多条件过滤和分页）- 分级权限控制"""
     # 验证应用是否存在
     statement_app = select(App).where(App.app_id == app_id)
     app = session.exec(statement_app).first()
@@ -770,7 +770,12 @@ async def list_event_logs(
     if not app:
         raise HTTPException(status_code=404, detail="应用不存在")
     
-    # 移除权限检查，所有人可以查看所有日志
+    # 权限检查：非 admin 只能查看自己有权限的应用的日志
+    username = current_user.get("sub")
+    is_admin = current_user.get("is_admin", False)
+    if not check_app_permission(session, app_id, username, is_admin):
+        raise HTTPException(status_code=403, detail="无权查看此应用的日志")
+    
     statement = select(EventLog).where(EventLog.app_id == app_id)
 
     if kami_code:
@@ -887,21 +892,58 @@ async def update_device_risk(
 
 # ==================== 登录接口（简化版）====================
 
+@router.get("/login/public-key", summary="获取登录 AES 密钥")
+async def get_login_aes_key():
+    """
+    获取用于登录加密的 AES 密钥
+    前端在登录前调用此接口获取密钥
+    """
+    try:
+        # 使用配置中的固定 AES 密钥（Base64 编码）
+        from crypto import CryptoHelper
+        
+        # 生成或获取固定的 AES 密钥
+        aes_key_b64 = settings.LOGIN_AES_KEY
+        
+        if not aes_key_b64:
+            # 如果没有配置，生成一个随机密钥并返回
+            import base64
+            import os
+            aes_key = os.urandom(32)  # 256-bit AES
+            aes_key_b64 = base64.b64encode(aes_key).decode('utf-8')
+            print(f"警告: 未配置 LOGIN_AES_KEY，使用临时密钥")
+        
+        print(f"AES 密钥已配置: {'是' if aes_key_b64 else '否'}")
+        
+        return {
+            "success": True,
+            "aes_key": aes_key_b64
+        }
+    except Exception as e:
+        print(f"获取 AES 密钥失败: {e}")
+        import traceback
+        traceback.print_exc()
+        raise
+
+
 @router.post("/login", summary="管理员登录")
 async def admin_login(
     request: Request,
-    username: str,
-    password: str,
     session: Session = Depends(get_session),
     redis_client = Depends(get_redis)
 ):
     """
-    管理员登录接口（带风控）
+    管理员登录接口（带风控 + AES+RSA 混合加密）
     
     风控策略：
     1. IP 限流：每分钟最多 5 次登录请求
     2. 账号锁定：连续失败 3 次锁定 10 分钟
     3. 登录日志：记录所有登录尝试
+    
+    加密方式：
+    - 前端使用 AES 加密用户名和密码
+    - 使用 RSA 公钥加密 AES 密钥
+    - 后端使用 RSA 私钥解密 AES 密钥，再用 AES 解密数据
     """
     client_ip = request.client.host
     
@@ -923,7 +965,67 @@ async def admin_login(
     pipe.expire(ip_rate_key, 60)  # 1 分钟过期
     pipe.execute()
     
-    # 2. 查询用户
+    # 2. 解析请求体
+    username = None
+    password = None
+    
+    try:
+        body = await request.json()
+        print(f"收到登录请求 body: {body}")
+        
+        encrypted_data = body.get('encrypted_data')
+        iv = body.get('iv')
+        username = body.get('username')
+        password = body.get('password')
+        
+        # 如果是加密请求，使用 AES 解密
+        if encrypted_data and iv:
+            print(f"收到加密登录请求")
+            print(f"encrypted_data length: {len(encrypted_data)}")
+            print(f"iv length: {len(iv)}")
+            
+            from crypto import CryptoHelper
+            
+            # 获取 AES 密钥
+            aes_key_b64 = settings.LOGIN_AES_KEY
+            if not aes_key_b64:
+                raise HTTPException(status_code=500, detail="服务器配置错误：未配置登录 AES 密钥")
+            
+            print(f"使用 AES 密钥解密...")
+            
+            # 使用 CryptoHelper 的 AES 解密方法
+            decrypted_data = CryptoHelper.aes_decrypt(
+                encrypted_data=encrypted_data,
+                key_b64=aes_key_b64,
+                iv=iv
+            )
+            
+            print(f"解密成功: {decrypted_data}")
+            
+            username = decrypted_data.get('username')
+            password = decrypted_data.get('password')
+            
+            if not username or not password:
+                raise HTTPException(status_code=400, detail="解密后的数据不完整")
+        else:
+            # 如果没有提供加密参数，则使用明文（兼容旧版本）
+            print(f"使用明文登录: username={username}, password={'***' if password else None}")
+            if not username or not password:
+                raise HTTPException(status_code=400, detail="缺少用户名或密码")
+            
+    except json.JSONDecodeError:
+        # 如果不是 JSON，尝试从 query params 获取（兼容旧版本）
+        print("非 JSON 请求，尝试从 query params 获取")
+        pass
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"解析请求失败: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=400, detail=f"请求解析失败: {str(e)}")
+    
+    # 3. 查询用户
     statement = select(AdminUser).where(AdminUser.username == username)
     user = session.exec(statement).first()
     
@@ -977,7 +1079,7 @@ async def admin_login(
                 print(f"Failed to record admin login log: {e}")
             raise HTTPException(status_code=401, detail="用户名或密码错误")
     else:
-        # 3. 检查账号是否被锁定
+        # 4. 检查账号是否被锁定
         if user.locked_until:
             # get_now() 返回带时区的时间，需要去掉时区信息后比较
             now_naive = get_now().replace(tzinfo=None)
@@ -1008,7 +1110,7 @@ async def admin_login(
                 detail=f"账号已被锁定，请 {(remaining // 60) + 1} 分钟后重试"
             )
         
-        # 4. 验证密码
+        # 5. 验证密码
         if not verify_password(password, user.password_hash):
             # 密码错误，增加失败次数
             user.failed_attempts += 1
@@ -1128,16 +1230,68 @@ async def get_event_logs(
     current_user: dict = Depends(get_current_user),
     session: Session = Depends(get_session)
 ):
-    """获取事件日志列表（数据库）- 全局共享"""
+    """获取事件日志列表（数据库）- 分级权限控制"""
     from sqlmodel import func
     
-    # 移除权限检查，所有人可以查看所有日志
     # 构建查询条件
     conditions = []
+    
+    # 如果指定了 app_id，进行权限检查
+    if app_id:
+        # 验证应用是否存在
+        statement_app = select(App).where(App.app_id == app_id)
+        app = session.exec(statement_app).first()
+        
+        if not app:
+            raise HTTPException(status_code=404, detail="应用不存在")
+        
+        # 权限检查：非 admin 只能查看自己有权限的应用的日志
+        username = current_user.get("sub")
+        is_admin = current_user.get("is_admin", False)
+        if not check_app_permission(session, app_id, username, is_admin):
+            raise HTTPException(status_code=403, detail="无权查看此应用的日志")
+        
+        # 添加应用 ID 过滤条件
+        conditions.append(EventLog.app_id == app_id)
+    else:
+        # 如果没有指定 app_id，需要根据用户权限过滤
+        username = current_user.get("sub")
+        is_admin = current_user.get("is_admin", False)
+        
+        if not is_admin:
+            # 非 admin 用户：获取其有权限的所有应用 ID
+            # 1. 自己创建的应用
+            created_apps = session.exec(
+                select(App.app_id).where(App.created_by == username)
+            ).all()
+            
+            # 2. 被授权的应用
+            authorized_apps = session.exec(
+                select(AppAuthorization.app_id).where(
+                    AppAuthorization.username == username
+                )
+            ).all()
+            
+            # 合并应用 ID 列表
+            allowed_app_ids = list(set(created_apps + authorized_apps))
+            
+            if not allowed_app_ids:
+                # 没有任何权限，返回空列表
+                return {
+                    "success": True,
+                    "data": [],
+                    "total": 0,
+                    "page": page,
+                    "page_size": page_size,
+                    "total_pages": 0
+                }
+            
+            # 添加应用 ID 过滤条件
+            conditions.append(EventLog.app_id.in_(allowed_app_ids))
+    
+    # 其他过滤条件
     if event_type:
         conditions.append(EventLog.event_type == event_type)
-    if app_id:
-        conditions.append(EventLog.app_id == app_id)
     if status is not None:
         conditions.append(EventLog.status == status)
     

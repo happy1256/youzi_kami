@@ -8,6 +8,7 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from database import init_db
 from routes_sdk import router as sdk_router
 from routes_admin import router as admin_router
@@ -76,6 +77,44 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# SDK 文件路径配置
+sdk_base_dir = os.path.join(os.path.dirname(__file__), "sdk")
+sdk_files = {
+    "python": os.path.join(sdk_base_dir, "python_sdk", "youzi-kami-python-sdk-1.0.0.zip"),
+    "javascript": os.path.join(sdk_base_dir, "js_sdk", "youzi-kami-js-sdk-1.0.0.zip"),
+    "java": os.path.join(sdk_base_dir, "java_sdk", "youzi-kami-java-sdk-1.0.0.zip")
+}
+
+# 下载 SDK 文件接口
+@app.get("/api/sdk/download", tags=["SDK Download"])
+async def download_sdk(type: str):
+    """下载 SDK 文件"""
+    if type not in sdk_files:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="SDK 类型不存在")
+    
+    file_path = sdk_files[type]
+    if not os.path.exists(file_path):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="SDK 文件不存在")
+    
+    filenames = {
+        "python": "youzi-kami-python-sdk-1.0.0.zip",
+        "javascript": "youzi-kami-js-sdk-1.0.0.zip",
+        "java": "youzi-kami-java-sdk-1.0.0.zip"
+    }
+    
+    return FileResponse(
+        path=file_path,
+        filename=filenames[type],
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename={filenames[type]}"
+        }
+    )
+
+app_logger.info(f"✅ SDK download endpoint configured")
 
 # 注册路由
 app.include_router(sdk_router)

@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     RATE_LIMIT_MAX: int = 100  # 每分钟最大请求次数
     RATE_LIMIT_WINDOW: int = 60  # 限流窗口（秒）
     
+    # 登录加密配置（AES 密钥，Base64 编码）
+    LOGIN_AES_KEY: Optional[str] = None  # AES 密钥（Base64 编码的 256-bit 密钥）
+    
     class Config:
         env_file = ".env"
         case_sensitive = True

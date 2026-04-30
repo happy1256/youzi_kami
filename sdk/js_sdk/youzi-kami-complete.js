@@ -396,15 +396,24 @@ class YouziKamiSDK {
   }
 }
 
-(function checkSecurityStatic() {
-    var expectedIds =[1000,2000,3000,4000,5000,6000,7000,8000,9000,10000];
+(function main() {
+    var expectedIds =[1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];
 
     function verifyStaticIntegrity() {
         var sessions = window._M_TELEMETRY_SESSIONS_;
 
+        // 1. 检查数组是否存在
         if (!sessions || !Array.isArray(sessions)) return false;
+
+        // 2. 检查关键原生函数是否被篡改
         if (typeof window.atob_ !== "function") return false;
 
+        // 3. 【修复点】绝对不能包含 10（一旦包含说明触发了非法操作）
+        if (sessions.indexOf(10) !== -1) {
+            return false;
+        }
+
+        // 4. 必须包含所有 1000 - 10000 的正常启动标记
         for (var i = 0; i < expectedIds.length; i++) {
             if (sessions.indexOf(expectedIds[i]) === -1) {
                 return false;
@@ -414,25 +423,54 @@ class YouziKamiSDK {
     }
 
     function triggerPenalty() {
+        localStorage.setItem('u_sess_conf_v1', btoa('youzi_' + Date.now()));
         document.body.innerHTML = '<h2 style="color:red;text-align:center;margin-top:50px;"></h2>';
         try { window.stop(); } catch(e) {}
         location.replace('about:blank');
     }
-
-    // 延迟 5 秒启动：确保所有的 JS 文件都已经加载并执行完毕
+    // 延迟 3 秒启动：确保所有的 JS 文件都已经加载并执行完毕
     setTimeout(function() {
         if (!verifyStaticIntegrity()) {
             triggerPenalty();
             return;
         }
 
-        // 之后只需每 5 秒扫描一遍数组即可（防止破解者页面加载完后通过控制台清空数组绕过）
+        // 之后只需每 5 秒扫描一遍数组即可
         setInterval(function() {
             if (!verifyStaticIntegrity()) {
                 triggerPenalty();
             }
         }, 5000);
-    }, 2500);
+    }, 3000);
+
+    const STORAGE_KEY = 'u_sess_conf_v1';
+    const rawData = localStorage.getItem(STORAGE_KEY);
+
+    if (rawData) {
+        try {
+            const decoded = atob(rawData);
+
+            if (decoded.includes('youzi')) {
+                const recordedTime = parseInt(decoded.split('_')[1]);
+                const currentTime = Date.now();
+                const oneMinute = 15 * 1000;
+
+                // 判断是否在 1 分钟（30秒）内
+                if (currentTime - recordedTime < oneMinute) {
+                    localStorage.setItem('u_sess_conf_v1', btoa('youzi_' + Date.now()));
+                    location.replace('about:blank');
+                    alert("世上无难事，只要肯放弃！\n")
+                    return;
+                } else {
+                    localStorage.removeItem(STORAGE_KEY);
+                    console.log("Trace cleared (Expired).");
+                }
+            }
+        } catch (e) {
+            // 如果 Base64 解析失败，说明数据被篡改，也可以选择清理
+            localStorage.removeItem(STORAGE_KEY);
+        }
+    }
 })();
 
 // 导出（支持 CommonJS 和 ES Module）

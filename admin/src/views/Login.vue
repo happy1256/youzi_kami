@@ -93,9 +93,86 @@
           >
             登 录
           </el-button>
+          
+          <div class="login-no-account">
+            <span>没有账号？</span>
+            <el-button link type="primary" @click="showContactDialog">联系作者获取</el-button>
+          </div>
         </el-form>
+        
+        <!-- SDK 特性展示 -->
+        <div class="sdk-features">
+          <div class="sdk-feature-item">
+            <div class="sdk-icon python">🐍</div>
+            <span>Python SDK</span>
+          </div>
+          <div class="sdk-feature-item">
+            <div class="sdk-icon javascript">🌐</div>
+            <span>JavaScript SDK</span>
+          </div>
+          <div class="sdk-feature-item">
+            <div class="sdk-icon java">☕</div>
+            <span>Java SDK</span>
+          </div>
+        </div>
       </div>
     </div>
+    
+    <!-- 联系作者对话框 -->
+    <el-dialog
+      v-model="contactVisible"
+      title="🎉 获取测试账号"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <div class="contact-content">
+        <p class="contact-intro">
+          欢迎使用柚子卡密管理系统！如需获取测试账号或有任何问题，请联系作者：
+        </p>
+        
+        <div class="contact-cards">
+          <div class="contact-card wechat">
+            <div class="contact-card-icon">
+              <el-icon :size="32"><ChatDotRound /></el-icon>
+            </div>
+            <div class="contact-card-info">
+              <div class="contact-label">微信</div>
+              <div class="contact-value">d18880848565</div>
+            </div>
+          </div>
+          
+          <div class="contact-card douyin">
+            <div class="contact-card-icon">
+              <el-icon :size="32"><VideoCamera /></el-icon>
+            </div>
+            <div class="contact-card-info">
+              <div class="contact-label">抖音</div>
+              <div class="contact-value">柚子spider</div>
+            </div>
+          </div>
+        </div>
+        
+        <el-alert
+          title="快速上手"
+          type="success"
+          :closable="false"
+          style="margin-top: 15px"
+        >
+          <template #default>
+            <ul style="margin: 0; padding-left: 20px">
+              <li>✅ 提供 Python、JavaScript、Java 三种 SDK</li>
+              <li>✅ 5 行代码即可快速集成</li>
+              <li>✅ 完善的文档和示例</li>
+              <li>✅ 专业技术支持</li>
+            </ul>
+          </template>
+        </el-alert>
+      </div>
+      
+      <template #footer>
+        <el-button type="primary" @click="contactVisible = false">我知道了</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -113,10 +190,13 @@ import {
   Setting,
   Moon,
   Sunny,
-  View
+  View,
+  ChatDotRound,
+  VideoCamera
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import { useThemeStore } from '../stores/theme'
+import { aesEncryptForLogin } from '../utils/crypto'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -132,6 +212,7 @@ const loginFormRef = ref(null)
 const loading = ref(false)
 const rememberMe = ref(true)
 const loginBgUrl = ref('')
+const contactVisible = ref(false)
 
 /** Vite 下只有 public/ 内资源会原样提供到根路径，请使用 public/static/login_bg.png */
 const publicBase = import.meta.env.BASE_URL
@@ -240,25 +321,92 @@ watch(rememberMe, (v) => {
 })
 
 const handleLogin = async () => {
-  if (!loginFormRef.value) return
+  console.log('handleLogin 被调用')
+  
+  if (!loginFormRef.value) {
+    console.error('loginFormRef 为空')
+    return
+  }
+  
+  console.log('开始表单验证...')
   await loginFormRef.value.validate(async (valid) => {
-    if (!valid) return
+    console.log('表单验证结果:', valid)
+    
+    if (!valid) {
+      console.warn('表单验证失败')
+      ElMessage.warning('请检查输入信息')
+      return
+    }
+    
     loading.value = true
+    console.log('loading 设置为 true')
+    
     try {
-      await userStore.userLogin(loginForm)
+      console.log('开始登录流程...')
+      
+      // 获取 AES 密钥
+      let aesKey = null
+      
+      try {
+        console.log('正在获取 AES 密钥...')
+        const response = await fetch('/api/v1/admin/login/public-key')
+        console.log('AES 密钥响应状态:', response.status)
+        if (response.ok) {
+          const result = await response.json()
+          console.log('AES 密钥获取成功')
+          aesKey = result.aes_key
+        } else {
+          console.warn('AES 密钥接口返回错误:', response.status)
+        }
+      } catch (error) {
+        console.warn('获取 AES 密钥失败，将使用明文登录:', error)
+      }
+      
+      let loginData
+      if (aesKey) {
+        console.log('使用 AES 加密登录')
+        // 使用纯 AES 加密
+        const encrypted = aesEncryptForLogin({
+          username: loginForm.username,
+          password: loginForm.password
+        }, aesKey)
+        loginData = {
+          ...encrypted,
+          encrypted: true
+        }
+        console.log('加密完成，准备发送请求', loginData)
+      } else {
+        console.log('使用明文登录')
+        // 降级为明文传输
+        loginData = {
+          username: loginForm.username,
+          password: loginForm.password,
+          encrypted: false
+        }
+      }
+      
+      console.log('调用 userLogin...')
+      await userStore.userLogin(loginData)
+      console.log('登录成功')
       persistRemember()
       ElMessage.success('登录成功')
       router.push('/')
     } catch (e) {
       console.error('登录失败:', e)
+      ElMessage.error(e.message || '登录失败，请检查用户名和密码')
     } finally {
       loading.value = false
+      console.log('loading 设置为 false')
     }
   })
 }
 
 const onForgot = () => {
   ElMessage.info('请联系系统管理员重置密码')
+}
+
+const showContactDialog = () => {
+  contactVisible.value = true
 }
 </script>
 
@@ -588,6 +736,149 @@ html:not(.dark) .login-page--photo .login-mascot {
   font-size: 16px;
   font-weight: 600;
   border-radius: 12px;
+}
+
+.login-no-account {
+  text-align: center;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+}
+
+/* SDK 特性展示 */
+.sdk-features {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+html:not(.dark) .sdk-features {
+  border-top-color: rgba(0, 0, 0, 0.08);
+}
+
+.sdk-feature-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  transition: transform 0.3s;
+}
+
+.sdk-feature-item:hover {
+  transform: translateY(-3px);
+}
+
+.sdk-icon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 24px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+}
+
+html:not(.dark) .sdk-icon {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.sdk-icon.python {
+  background: linear-gradient(135deg, #3776ab20, #ffd43b20);
+}
+
+.sdk-icon.javascript {
+  background: linear-gradient(135deg, #f7df1e20, #f7df1e10);
+}
+
+.sdk-icon.java {
+  background: linear-gradient(135deg, #00739620, #f8982020);
+}
+
+/* 联系对话框样式 */
+.contact-content {
+  padding: 10px 0;
+}
+
+.contact-intro {
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.contact-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+}
+
+.contact-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f5f7fa 0%, #ffffff 100%);
+  border: 1px solid #e4e7ed;
+  transition: all 0.3s;
+}
+
+.contact-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.contact-card.wechat {
+  background: linear-gradient(135deg, #07c16010 0%, #07c16005 100%);
+  border-color: #07c16030;
+}
+
+.contact-card.douyin {
+  background: linear-gradient(135deg, #fe2c5510 0%, #fe2c5505 100%);
+  border-color: #fe2c5530;
+}
+
+.contact-card-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: white;
+  color: #409eff;
+}
+
+.contact-card.wechat .contact-card-icon {
+  color: #07c160;
+}
+
+.contact-card.douyin .contact-card-icon {
+  color: #fe2c55;
+}
+
+.contact-card-info {
+  flex: 1;
+}
+
+.contact-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 4px;
+}
+
+.contact-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  font-family: 'Consolas', monospace;
 }
 
 @media (max-width: 900px) {

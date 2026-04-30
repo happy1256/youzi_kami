@@ -48,6 +48,12 @@ const routes = [
         name: 'Users',
         component: () => import('../views/Users.vue'),
         meta: { title: '账号管理' }
+      },
+      {
+        path: 'sdk',
+        name: 'SDK',
+        component: () => import('../views/SDK.vue'),
+        meta: { title: '立即接入' }
       }
     ]
   },

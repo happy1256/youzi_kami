@@ -2,6 +2,15 @@ import request from '../utils/request'
 
 // 管理员登录
 export function login(data) {
+  // 如果是加密数据，使用 POST body 传输
+  if (data.encrypted) {
+    return request({
+      url: '/admin/login',
+      method: 'post',
+      data: data
+    })
+  }
+  // 否则使用 params 传输（明文）
   return request({
     url: '/admin/login',
     method: 'post',
@@ -75,3 +84,4 @@ export function getAvailableUsers() {
     method: 'get'
   })
 }
+
